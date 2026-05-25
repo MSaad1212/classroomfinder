@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+.expo-test-dist/
+server/data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
