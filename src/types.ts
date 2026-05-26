@@ -1,10 +1,12 @@
-export type Role = 'student' | 'admin';
+export type Role = 'student' | 'manager' | 'admin';
 
 export interface User {
   id: string;
   fullName: string;
   universityId: string;
+  studentCode: string;
   department: string;
+  semester: string;
   email: string;
   role: Role;
 }
@@ -13,19 +15,29 @@ export type SeatStatus = 'available' | 'occupied' | 'reserved' | 'out';
 
 export interface Seat {
   id: string;
+  classroomId: string;
+  seatCode: string;
   row: string;
+  rowLabel: string;
   column: number;
+  colNumber: number;
   status: SeatStatus;
   hasPower: boolean;
   hasTable: boolean;
   isWindow: boolean;
+  occupiedByUserId?: string | null;
 }
 
 export interface Classroom {
   id: string;
   name: string;
   hall: string;
+  building: string;
+  floor: string;
   location: string;
+  qrCode: string;
+  image: string;
+  isActive: boolean;
   totalSeats: number;
   availableSeats: number;
   waitTimesMin: number;
@@ -42,23 +54,34 @@ export interface ActiveSession {
   hall: string;
   location: string;
   seatId: string;
+  seatCode: string;
   userId: string;
   startedAt: string;
   endsAt: string;
+  endedAt?: string | null;
   totalSeconds: number;
   remainingSeconds: number;
 }
 
-export type RootStackParamList = {
-  RoleSelection: undefined;
-  Login: { role: Role };
-  Signup: { role: Role };
-  StudentHome: undefined;
-  AdminHome: undefined;
-  Scanner: undefined;
-  SeatMap: { classroomId: string; mode: Role };
-  ActiveSession: undefined;
-};
+export interface HistoryEntry {
+  id: string;
+  userId: string;
+  classroomName: string;
+  roomName: string;
+  hall: string;
+  seatCode: string;
+  seatId: string;
+  dateLabel: string;
+  date: string;
+  duration: string;
+  status: string;
+}
+
+export interface Preferences {
+  userId: string;
+  darkTheme: boolean;
+  selectedRole: Role;
+}
 
 export interface LoginPayload {
   role: Role;

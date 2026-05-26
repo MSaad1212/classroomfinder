@@ -1,7 +1,7 @@
 import React from 'react';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   Alert,
+  ImageBackground,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,158 +9,162 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton } from '../components/AppButton';
-import { colors, radii, spacing } from '../theme';
-import { ActiveSession, Classroom, RootStackParamList, User } from '../types';
+import { roomImages } from '../assets';
+import { AppHeader } from '../components/AppShell';
+import { Icon } from '../components/Icon';
+import { colors } from '../theme';
+import { ActiveSession, Classroom, User } from '../types';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'StudentHome'> & {
+interface Props {
   user: User;
   classrooms: Classroom[];
   activeSession: ActiveSession | null;
   loading: boolean;
   onRefresh: () => Promise<void>;
-  onLogout: () => void;
-};
+  onOpenDrawer: () => void;
+  onOpenScanner: () => void;
+  onOpenSeatMap: (classroomId: string) => void;
+  onManageSession: () => void;
+}
 
 export const StudentHomeScreen = ({
-  navigation,
   user,
   classrooms,
   activeSession,
   loading,
   onRefresh,
-  onLogout
+  onOpenDrawer,
+  onOpenScanner,
+  onOpenSeatMap,
+  onManageSession
 }: Props) => {
-  const campusLoad =
-    classrooms.length === 0
-      ? 0
-      : Math.round(classrooms.reduce((sum, classroom) => sum + classroom.campusLoadPct, 0) / classrooms.length);
+  const browseRooms = ['302', 'lib', 'math', 'pods']
+    .map((id) => classrooms.find((classroom) => classroom.id === id))
+    .filter(Boolean) as Classroom[];
+  const campusLoad = activeSession ? 84 : 76;
+  const waitTime = activeSession ? 12 : 8;
+
+  const firstName = user.fullName.split(' ')[0] || 'Alex';
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
+      <AppHeader
+        title="Classroom Finder"
+        onMenu={onOpenDrawer}
+        onBell={() => Alert.alert('Notifications', 'Room 302 is reaching high peak load limits.')}
+        onSearch={onOpenScanner}
+      />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={colors.primary} />}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Hello, {user.fullName.split(' ')[0]}</Text>
-            <Text style={styles.subtitle}>Scan a classroom QR or choose a room to view live seats.</Text>
-          </View>
-          <TouchableOpacity onPress={onLogout} style={styles.logout}>
-            <Text style={styles.logoutText}>Logout</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.statsRow}>
-          <StatCard label="Campus Load" value={`${campusLoad}%`} />
-          <StatCard label="Classrooms" value={`${classrooms.length}`} />
+        <View style={styles.greetingBlock}>
+          <Text style={styles.greeting}>Hello, {firstName}!</Text>
+          <Text style={styles.greetingSub}>Ready for your next study session? Check available spaces below.</Text>
         </View>
 
         {activeSession ? (
           <View style={styles.activeCard}>
-            <Text style={styles.kicker}>Current Active Seat</Text>
-            <Text style={styles.activeTitle}>
-              {activeSession.roomName} - Seat {activeSession.seatId}
-            </Text>
-            <Text style={styles.activeMeta}>{Math.ceil(activeSession.remainingSeconds / 60)} minutes remaining</Text>
-            <AppButton title="Manage Session" onPress={() => navigation.navigate('ActiveSession')} />
+            <View style={styles.activeOrb} />
+            <View style={styles.activeTop}>
+              <View>
+                <Text style={styles.kicker}>CURRENT ACTIVE SESSION</Text>
+                <Text style={styles.activeTitle}>
+                  {activeSession.roomName}, {activeSession.hall}
+                </Text>
+              </View>
+              <View style={styles.activeIcon}>
+                <Icon name="seat" size={22} color={colors.primary} />
+              </View>
+            </View>
+
+            <View style={styles.pillRow}>
+              <View style={styles.greenPill}>
+                <View style={styles.greenDot} />
+                <Text style={styles.greenPillText}>Active Seat: {activeSession.seatCode}</Text>
+              </View>
+              <View style={styles.timePill}>
+                <Text style={styles.timePillText}>{Math.max(1, Math.ceil(activeSession.remainingSeconds / 60))}m left</Text>
+              </View>
+            </View>
+
+            <TouchableOpacity style={styles.manageButton} onPress={onManageSession} activeOpacity={0.86}>
+              <Text style={styles.manageText}>Manage Study Session</Text>
+              <Icon name="back" size={18} color={colors.surface} style={styles.forwardIcon} />
+            </TouchableOpacity>
           </View>
         ) : (
-          <View style={styles.scanCard}>
-            <Text style={styles.kicker}>No active booking</Text>
-            <Text style={styles.scanTitle}>Use the room QR code to avoid selecting the wrong classroom.</Text>
-            <AppButton title="Scan Room QR" onPress={() => navigation.navigate('Scanner')} />
+          <View style={styles.noBookingCard}>
+            <View style={styles.noBookingIcon}>
+              <Icon name="scan" size={25} color={colors.primary} />
+            </View>
+            <View style={styles.noBookingCopy}>
+              <Text style={styles.noBookingTitle}>No Active Booking</Text>
+              <Text style={styles.noBookingText}>
+                Scan a QR code at any study classroom entrance to find, configure and hold your seat in real-time.
+              </Text>
+              <TouchableOpacity onPress={onOpenScanner}>
+                <Text style={styles.scanLink}>Open Room QR Scanner ›</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Live Seat Availability</Text>
-          <TouchableOpacity onPress={() => void onRefresh()}>
-            <Text style={styles.sectionAction}>Refresh</Text>
-          </TouchableOpacity>
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
+            <Icon name="manager" size={20} color="#765b00" />
+            <Text style={styles.statValue}>{campusLoad}%</Text>
+            <Text style={styles.statLabel}>CAMPUS LOAD</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Icon name="history" size={20} color={colors.primary} />
+            <Text style={styles.statValue}>{waitTime} min</Text>
+            <Text style={styles.statLabel}>AVG. SEAT WAIT</Text>
+          </View>
         </View>
 
-        {classrooms.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>{loading ? 'Loading classrooms...' : 'No classrooms found'}</Text>
-            <Text style={styles.emptyText}>
-              {loading
-                ? 'Fetching live classroom data from the backend.'
-                : 'Ask an admin to create classroom records in the database.'}
-            </Text>
-          </View>
-        ) : (
-          classrooms.map((classroom) => (
-            <ClassroomRow
+        <View style={styles.browseHeader}>
+          <Text style={styles.sectionTitle}>Browse Classrooms</Text>
+          <Text style={styles.sectionAction}>{browseRooms.length} ACTIVE</Text>
+        </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.classroomScroller}>
+          {browseRooms.map((classroom) => (
+            <TouchableOpacity
               key={classroom.id}
-              classroom={classroom}
-              onPress={() => {
-                if (!activeSession) {
-                  navigation.navigate('SeatMap', { classroomId: classroom.id, mode: 'student' });
-                  return;
-                }
-
-                Alert.alert(
-                  'Active seat already selected',
-                  'Release your current seat before selecting another classroom seat.'
-                );
-              }}
-            />
-          ))
-        )}
+              style={styles.roomCard}
+              activeOpacity={0.86}
+              onPress={() => onOpenSeatMap(classroom.id)}
+            >
+              <ImageBackground
+                source={roomImages[classroom.image] || roomImages.room302}
+                style={styles.roomImage}
+                imageStyle={styles.roomImageRadius}
+              >
+                <View style={styles.hallBadge}>
+                  <Text style={styles.hallBadgeText}>{classroom.hall.toUpperCase()}</Text>
+                </View>
+              </ImageBackground>
+              <View style={styles.roomCopy}>
+                <Text style={styles.roomTitle} numberOfLines={1}>
+                  {classroom.name}
+                </Text>
+                <View style={styles.roomMetaRow}>
+                  <Text style={styles.roomLocation} numberOfLines={1}>
+                    {classroom.location.split(',')[0]}
+                  </Text>
+                  <Text style={[styles.roomAvailability, classroom.availableSeats === 0 && styles.roomFull]}>
+                    {classroom.availableSeats === 0 ? 'Full' : `${classroom.availableSeats} Free`}
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       </ScrollView>
-    </SafeAreaView>
-  );
-};
-
-interface StatCardProps {
-  label: string;
-  value: string;
-}
-
-const StatCard = ({ label, value }: StatCardProps) => (
-  <View style={styles.statCard}>
-    <Text style={styles.statValue}>{value}</Text>
-    <Text style={styles.statLabel}>{label}</Text>
-  </View>
-);
-
-interface ClassroomRowProps {
-  classroom: Classroom;
-  onPress: () => void;
-}
-
-const ClassroomRow = ({ classroom, onPress }: ClassroomRowProps) => {
-  const full = classroom.availableSeats === 0;
-
-  return (
-    <TouchableOpacity activeOpacity={0.84} onPress={onPress} style={styles.classroomCard}>
-      <View style={styles.classroomTop}>
-        <View>
-          <Text style={styles.classroomName}>{classroom.name}</Text>
-          <Text style={styles.classroomMeta}>
-            {classroom.hall} - {classroom.location}
-          </Text>
-        </View>
-        <View style={[styles.availabilityPill, full && styles.fullPill]}>
-          <Text style={[styles.availabilityText, full && styles.fullText]}>
-            {full ? 'Full' : `${classroom.availableSeats} free`}
-          </Text>
-        </View>
-      </View>
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${classroom.campusLoadPct}%` }]} />
-      </View>
-      <Text style={styles.syncText}>
-        Wait {classroom.waitTimesMin} min - Synced {new Date(classroom.lastSyncedAt).toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit'
-        })}
-      </Text>
-    </TouchableOpacity>
+    </View>
   );
 };
 
@@ -170,190 +174,273 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background
   },
   content: {
-    padding: spacing.lg,
-    gap: spacing.md
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 146,
+    gap: 22
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    alignItems: 'flex-start'
+  greetingBlock: {
+    marginTop: 2
   },
   greeting: {
-    color: colors.primary,
-    fontSize: 28,
+    color: colors.text,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: '900'
   },
-  subtitle: {
+  greetingSub: {
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-    maxWidth: 250
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2
   },
-  logout: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+  activeCard: {
+    backgroundColor: 'rgba(255,255,255,0.86)',
+    borderRadius: 18,
+    padding: 20,
     borderWidth: 1,
-    borderColor: colors.border
+    borderColor: colors.surface,
+    shadowColor: '#000',
+    shadowOpacity: 0.13,
+    shadowRadius: 12,
+    elevation: 5,
+    overflow: 'hidden'
   },
-  logoutText: {
-    color: colors.danger,
+  activeOrb: {
+    position: 'absolute',
+    top: -22,
+    right: -22,
+    width: 126,
+    height: 126,
+    borderRadius: 63,
+    backgroundColor: 'rgba(79,55,138,0.05)'
+  },
+  activeTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16
+  },
+  kicker: {
+    color: colors.primary,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8
+  },
+  activeTitle: {
+    color: colors.text,
+    fontSize: 18,
+    lineHeight: 23,
+    fontWeight: '900',
+    marginTop: 2
+  },
+  activeIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  pillRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16
+  },
+  greenPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ecfdf5',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6
+  },
+  greenDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10b981'
+  },
+  greenPillText: {
+    color: '#047857',
+    fontSize: 11,
+    fontWeight: '800'
+  },
+  timePill: {
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6
+  },
+  timePillText: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '800'
+  },
+  manageButton: {
+    height: 43,
+    borderRadius: 999,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8
+  },
+  manageText: {
+    color: colors.surface,
+    fontSize: 12,
     fontWeight: '900'
+  },
+  forwardIcon: {
+    transform: [{ rotate: '180deg' }]
+  },
+  noBookingCard: {
+    backgroundColor: 'rgba(225,212,253,0.42)',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(203,196,210,0.4)',
+    padding: 20,
+    flexDirection: 'row',
+    gap: 14
+  },
+  noBookingIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  noBookingCopy: {
+    flex: 1
+  },
+  noBookingTitle: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '900'
+  },
+  noBookingText: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '600',
+    marginTop: 4
+  },
+  scanLink: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: '900',
+    marginTop: 12
   },
   statsRow: {
     flexDirection: 'row',
-    gap: spacing.md
+    gap: 14
   },
   statCard: {
     flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    padding: spacing.md,
+    minHeight: 112,
+    borderRadius: 18,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: colors.border
+    borderColor: 'rgba(203,196,210,0.28)',
+    padding: 16,
+    justifyContent: 'center',
+    alignItems: 'flex-start'
   },
   statValue: {
     color: colors.text,
-    fontSize: 24,
-    fontWeight: '900'
+    fontSize: 19,
+    fontWeight: '900',
+    marginTop: 8
   },
   statLabel: {
     color: colors.muted,
     fontSize: 11,
     fontWeight: '900',
-    textTransform: 'uppercase'
+    marginTop: 2
   },
-  activeCard: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
-    gap: spacing.sm
-  },
-  kicker: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: '900',
-    textTransform: 'uppercase'
-  },
-  activeTitle: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '900'
-  },
-  activeMeta: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: '800'
-  },
-  scanCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.md
-  },
-  scanTitle: {
-    color: colors.text,
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '900'
-  },
-  sectionHeader: {
+  browseHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: spacing.sm
+    justifyContent: 'space-between',
+    marginBottom: -4
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '900'
   },
   sectionAction: {
     color: colors.primary,
-    fontSize: 13,
-    fontWeight: '900'
-  },
-  classroomCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm
-  },
-  classroomTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.md
-  },
-  classroomName: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '900'
-  },
-  classroomMeta: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 2,
-    maxWidth: 230
-  },
-  availabilityPill: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.successSoft,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: 999
-  },
-  fullPill: {
-    backgroundColor: colors.dangerSoft
-  },
-  availabilityText: {
-    color: colors.success,
     fontSize: 11,
-    fontWeight: '900'
+    fontWeight: '900',
+    letterSpacing: 0.8
   },
-  fullText: {
-    color: colors.danger
+  classroomScroller: {
+    gap: 14,
+    paddingBottom: 8
   },
-  progressTrack: {
-    height: 8,
-    backgroundColor: colors.surfaceAlt,
+  roomCard: {
+    width: 190,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: 'rgba(203,196,210,0.28)',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 7,
+    elevation: 3
+  },
+  roomImage: {
+    height: 96
+  },
+  roomImageRadius: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18
+  },
+  hallBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(0,0,0,0.62)',
     borderRadius: 999,
-    overflow: 'hidden'
+    paddingHorizontal: 8,
+    paddingVertical: 3
   },
-  progressFill: {
-    height: 8,
-    backgroundColor: colors.primary,
-    borderRadius: 999
-  },
-  syncText: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  emptyCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.xs
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 17,
+  hallBadgeText: {
+    color: colors.surface,
+    fontSize: 9,
     fontWeight: '900'
   },
-  emptyText: {
+  roomCopy: {
+    padding: 12,
+    gap: 6
+  },
+  roomTitle: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '900'
+  },
+  roomMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  roomLocation: {
+    flex: 1,
     color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 10,
     fontWeight: '700'
+  },
+  roomAvailability: {
+    color: '#059669',
+    fontSize: 10,
+    fontWeight: '900'
+  },
+  roomFull: {
+    color: colors.danger
   }
 });

@@ -1,23 +1,26 @@
 import React, { useState } from 'react';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '../components/AppButton';
 import { Field } from '../components/Field';
+import { Icon } from '../components/Icon';
 import { MessageBox } from '../components/MessageBox';
-import { api } from '../services/api';
-import { colors, radii, spacing } from '../theme';
-import { AuthResponse, RootStackParamList } from '../types';
+import { authService } from '../services/authService';
+import { colors } from '../theme';
+import { AuthResponse, Role } from '../types';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Login'> & {
+interface Props {
+  role: Role;
+  onGoBack: () => void;
+  onGoToSignup: () => void;
   onLoginSuccess: (auth: AuthResponse) => void;
-};
+}
 
-export const LoginScreen = ({ route, navigation, onLoginSuccess }: Props) => {
-  const { role } = route.params;
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+export const LoginScreen = ({ role, onGoBack, onGoToSignup, onLoginSuccess }: Props) => {
+  const isManager = role === 'manager' || role === 'admin';
+  const [email, setEmail] = useState(isManager ? 'manager@university.edu' : 'student@university.edu');
+  const [password, setPassword] = useState('password123');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -26,10 +29,10 @@ export const LoginScreen = ({ route, navigation, onLoginSuccess }: Props) => {
     setError('');
 
     try {
-      const auth = await api.auth.login({ role, email, password });
+      const auth = await authService.login({ role, email, password });
       onLoginSuccess(auth);
     } catch (err) {
-      setError(api.helpers.getFriendlyError(err));
+      setError(authService.getFriendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -39,11 +42,12 @@ export const LoginScreen = ({ route, navigation, onLoginSuccess }: Props) => {
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+          <TouchableOpacity onPress={onGoBack} style={styles.backButton}>
+            <Icon name="back" size={28} color={colors.primary} />
             <Text style={styles.backText}>Back</Text>
           </TouchableOpacity>
-          <Text style={styles.title}>{role === 'admin' ? 'Admin Login' : 'Student Login'}</Text>
-          <Text style={styles.subtitle}>Sign in with your university credentials.</Text>
+          <Text style={styles.title}>{isManager ? 'Manager Login' : 'Student Login'}</Text>
+          <Text style={styles.subtitle}>Sign in from the local SQLite database. No network server is required.</Text>
         </View>
 
         <View style={styles.card}>
@@ -52,10 +56,8 @@ export const LoginScreen = ({ route, navigation, onLoginSuccess }: Props) => {
           <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
           <AppButton title="Login" loading={loading} onPress={submit} disabled={!email.trim() || !password} />
 
-          <TouchableOpacity onPress={() => navigation.navigate('Signup', { role })} style={styles.linkButton}>
-            <Text style={styles.link}>
-              {role === 'admin' ? 'Register a new admin account' : 'Create a student account'}
-            </Text>
+          <TouchableOpacity onPress={onGoToSignup} style={styles.linkButton}>
+            <Text style={styles.link}>{isManager ? 'Register a new manager account' : 'Create a student account'}</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -70,16 +72,20 @@ const styles = StyleSheet.create({
   },
   keyboard: {
     flex: 1,
-    padding: spacing.lg,
+    padding: 24,
     justifyContent: 'center'
   },
   header: {
-    marginBottom: spacing.lg,
-    gap: spacing.xs
+    marginBottom: 22,
+    gap: 7
   },
   backButton: {
     alignSelf: 'flex-start',
-    paddingVertical: spacing.xs
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 4
   },
   backText: {
     color: colors.primary,
@@ -89,27 +95,30 @@ const styles = StyleSheet.create({
   title: {
     color: colors.primary,
     fontSize: 30,
+    lineHeight: 36,
     fontWeight: '900'
   },
   subtitle: {
     color: colors.muted,
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 19,
     fontWeight: '700'
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
+    borderRadius: 24,
+    padding: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.md
+    borderColor: 'rgba(203,196,210,0.45)',
+    gap: 15
   },
   linkButton: {
-    paddingVertical: spacing.sm,
+    paddingVertical: 8,
     alignItems: 'center'
   },
   link: {
     color: colors.primary,
+    fontSize: 13,
     fontWeight: '900'
   }
 });

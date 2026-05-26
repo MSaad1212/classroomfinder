@@ -1,24 +1,26 @@
 import React, { useState } from 'react';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '../components/AppButton';
 import { Field } from '../components/Field';
+import { Icon } from '../components/Icon';
 import { MessageBox } from '../components/MessageBox';
-import { api } from '../services/api';
-import { colors, radii, spacing } from '../theme';
-import { AuthResponse, RootStackParamList } from '../types';
+import { authService } from '../services/authService';
+import { colors } from '../theme';
+import { AuthResponse, Role } from '../types';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Signup'> & {
+interface Props {
+  role: Role;
+  onGoBack: () => void;
   onSignupSuccess: (auth: AuthResponse) => void;
-};
+}
 
-export const SignupScreen = ({ route, navigation, onSignupSuccess }: Props) => {
-  const { role } = route.params;
+export const SignupScreen = ({ role, onGoBack, onSignupSuccess }: Props) => {
+  const isManager = role === 'manager' || role === 'admin';
   const [fullName, setFullName] = useState('');
-  const [universityId, setUniversityId] = useState(role === 'admin' ? 'ADM-' : '');
-  const [department, setDepartment] = useState(role === 'admin' ? 'Facilities Management' : '');
+  const [universityId, setUniversityId] = useState(isManager ? 'ADM-' : '');
+  const [department, setDepartment] = useState(isManager ? 'Facilities Management' : '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -45,7 +47,7 @@ export const SignupScreen = ({ route, navigation, onSignupSuccess }: Props) => {
     setError('');
 
     try {
-      const auth = await api.auth.signup({
+      const auth = await authService.signup({
         role,
         fullName,
         universityId,
@@ -55,7 +57,7 @@ export const SignupScreen = ({ route, navigation, onSignupSuccess }: Props) => {
       });
       onSignupSuccess(auth);
     } catch (err) {
-      setError(api.helpers.getFriendlyError(err));
+      setError(authService.getFriendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -63,28 +65,31 @@ export const SignupScreen = ({ route, navigation, onSignupSuccess }: Props) => {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>{role === 'admin' ? 'Admin Signup' : 'Student Signup'}</Text>
-        <Text style={styles.subtitle}>Create your database-backed Classroom Seat Finder account.</Text>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.keyboard}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <TouchableOpacity onPress={onGoBack} style={styles.backButton}>
+            <Icon name="back" size={28} color={colors.primary} />
+            <Text style={styles.backText}>Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>{isManager ? 'Manager Signup' : 'Student Signup'}</Text>
+          <Text style={styles.subtitle}>Create a local Classroom Finder account on this device.</Text>
 
-        <View style={styles.card}>
-          <MessageBox message={error} type="error" />
-          <Field label="Full Name" value={fullName} onChangeText={setFullName} autoCapitalize="words" />
-          <Field
-            label={role === 'admin' ? 'Staff Code' : 'Student ID'}
-            value={universityId}
-            onChangeText={setUniversityId}
-            autoCapitalize="characters"
-          />
-          <Field label="Department" value={department} onChangeText={setDepartment} autoCapitalize="words" />
-          <Field label="University Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
-          <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
-          <Field label="Confirm Password" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />
-          <AppButton title="Create Account" loading={loading} onPress={submit} />
-        </View>
+          <View style={styles.card}>
+            <MessageBox message={error} type="error" />
+            <Field label="Full Name" value={fullName} onChangeText={setFullName} autoCapitalize="words" />
+            <Field
+              label={isManager ? 'Staff Code' : 'Student ID'}
+              value={universityId}
+              onChangeText={setUniversityId}
+              autoCapitalize="characters"
+            />
+            <Field label="Department" value={department} onChangeText={setDepartment} autoCapitalize="words" />
+            <Field label="University Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
+            <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
+            <Field label="Confirm Password" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />
+            <AppButton title="Create Account" loading={loading} onPress={submit} />
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -96,13 +101,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background
   },
   keyboard: {
-    flex: 1,
-    padding: spacing.lg
+    flex: 1
+  },
+  content: {
+    flexGrow: 1,
+    padding: 24,
+    paddingBottom: 46
   },
   backButton: {
     alignSelf: 'flex-start',
-    paddingVertical: spacing.xs,
-    marginBottom: spacing.md
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 14
   },
   backText: {
     color: colors.primary,
@@ -112,21 +124,23 @@ const styles = StyleSheet.create({
   title: {
     color: colors.primary,
     fontSize: 28,
+    lineHeight: 34,
     fontWeight: '900'
   },
   subtitle: {
     color: colors.muted,
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 19,
     fontWeight: '700',
-    marginTop: spacing.xs,
-    marginBottom: spacing.lg
+    marginTop: 5,
+    marginBottom: 20
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
+    borderRadius: 24,
+    padding: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.md
+    borderColor: 'rgba(203,196,210,0.45)',
+    gap: 15
   }
 });
